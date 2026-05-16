@@ -139,18 +139,20 @@ from calc import (
 
 class TestCalculateKeyFreqFromChars:
     def test_single_char(self):
-        """的(de) -> d=3, e=3, 频率100 -> key 3 出现 200 次"""
-        data = [('的', 100)]
+        """我(wo) -> w=9, o=6, 频率100 -> key 9=100, key 6=100"""
+        data = [('我', 100)]
         result = calculate_key_freq_from_chars(data)
-        assert result['3'] == 200
+        assert result['9'] == 100
+        assert result['6'] == 100
 
     def test_multiple_chars(self):
-        """的(de, key3*2, freq100) + 我(wo, key9+6, freq50)"""
-        data = [('的', 100), ('我', 50)]
+        """我(wo, key9+6, freq100) + 人(ren, key7+3+6, freq50)"""
+        data = [('我', 100), ('人', 50)]
         result = calculate_key_freq_from_chars(data)
-        assert result['3'] == 200
-        assert result['9'] == 50
-        assert result['6'] == 50
+        assert result['9'] == 100
+        assert result['6'] == 150   # 我(o->6)=100 + 人(n->6)=50
+        assert result['7'] == 50
+        assert result['3'] == 50
 
     def test_all_keys_initialized(self):
         data = [('的', 100)]
