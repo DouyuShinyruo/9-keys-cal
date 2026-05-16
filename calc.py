@@ -409,3 +409,362 @@ def run_analysis():
     ranking = get_key_ranking(normalized)
 
     return normalized, ranking
+
+
+def generate_html(normalized_freq, ranking):
+    """生成可视化 HTML 页面。"""
+
+    max_freq = max(normalized_freq.values()) if normalized_freq else 1
+
+    user_observation = ['4', '6', '3', '2', '9', '8', '5', '7']
+
+    keyboard_rows = [
+        ['1', '2', '3'],
+        ['4', '5', '6'],
+        ['7', '8', '9'],
+    ]
+
+    def get_heat_color(key):
+        if key == '1':
+            return '#1a1a2e', 'transparent'
+        freq = normalized_freq.get(key, 0)
+        ratio = freq / max_freq if max_freq > 0 else 0
+        if ratio < 0.33:
+            r = int(20 + ratio * 3 * 60)
+            g = int(30 + ratio * 3 * 120)
+            b = int(80 + ratio * 3 * 100)
+        elif ratio < 0.66:
+            t = (ratio - 0.33) * 3
+            r = int(80 + t * 175)
+            g = int(150 + t * 80)
+            b = int(180 - t * 80)
+        else:
+            t = (ratio - 0.66) * 3
+            r = 255
+            g = int(230 - t * 180)
+            b = int(100 - t * 80)
+        return f'rgb({r},{g},{b})', f'{freq:.1f}%'
+
+    def build_key_cell(key):
+        if key == '1':
+            return f'''<div class="key key-empty">
+                <div class="key-num">{key}</div>
+                <div class="key-letters"></div>
+            </div>'''
+        color, freq_text = get_heat_color(key)
+        letters = KEY_TO_LETTERS.get(key, '')
+        return f'''<div class="key" style="background:{color};">
+            <div class="key-num">{key}</div>
+            <div class="key-letters">{letters}</div>
+            <div class="key-freq">{freq_text}</div>
+        </div>'''
+
+    keyboard_html = ''
+    for row in keyboard_rows:
+        keyboard_html += '<div class="keyboard-row">\n'
+        for key in row:
+            keyboard_html += build_key_cell(key) + '\n'
+        keyboard_html += '</div>\n'
+
+    ranking_html = ''
+    for i, (key, freq) in enumerate(ranking):
+        letters = KEY_TO_LETTERS.get(key, '')
+        bar_width = freq / max_freq * 100 if max_freq > 0 else 0
+        color, _ = get_heat_color(key)
+        ranking_html += f'''<div class="rank-item">
+            <div class="rank-pos">{i + 1}</div>
+            <div class="rank-key">{key}</div>
+            <div class="rank-letters">{letters}</div>
+            <div class="rank-bar-container">
+                <div class="rank-bar" style="width:{bar_width:.1f}%;background:{color};"></div>
+            </div>
+            <div class="rank-freq">{freq:.1f}%</div>
+        </div>\n'''
+
+    calc_order = [key for key, _ in ranking]
+    compare_html = ''
+    for i, (obs_key, calc_key) in enumerate(zip(user_observation, calc_order)):
+        match = obs_key == calc_key
+        match_class = 'match' if match else 'mismatch'
+        match_icon = '&#10003;' if match else '&#10007;'
+        compare_html += f'''<div class="compare-item {match_class}">
+            <div class="compare-rank">{i + 1}</div>
+            <div class="compare-obs">{obs_key} ({KEY_TO_LETTERS.get(obs_key, '')})</div>
+            <div class="compare-icon">{match_icon}</div>
+            <div class="compare-calc">{calc_key} ({KEY_TO_LETTERS.get(calc_key, '')})</div>
+        </div>\n'''
+
+    html = f'''<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>9键输入法按键频率统计</title>
+<style>
+* {{
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}}
+body {{
+    font-family: -apple-system, 'SF Pro Display', 'Segoe UI', 'Noto Sans SC', sans-serif;
+    background: #0a0a1a;
+    color: #e0e0e0;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 40px 20px;
+}}
+.container {{
+    max-width: 520px;
+    width: 100%;
+}}
+h1 {{
+    text-align: center;
+    font-size: 28px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}}
+.subtitle {{
+    text-align: center;
+    font-size: 14px;
+    color: #888;
+    margin-bottom: 36px;
+}}
+.section-title {{
+    font-size: 16px;
+    font-weight: 600;
+    color: #aaa;
+    margin-bottom: 16px;
+    padding-left: 12px;
+    border-left: 3px solid #667eea;
+}}
+.keyboard {{
+    background: #1a1a2e;
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 32px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+}}
+.keyboard-row {{
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+}}
+.keyboard-row:last-child {{
+    margin-bottom: 0;
+}}
+.key {{
+    flex: 1;
+    aspect-ratio: 1.2;
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.2s;
+    position: relative;
+    overflow: hidden;
+}}
+.key::before {{
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.1);
+    pointer-events: none;
+}}
+.key-empty {{
+    background: rgba(255,255,255,0.02) !important;
+}}
+.key-num {{
+    font-size: 28px;
+    font-weight: 700;
+    color: rgba(255,255,255,0.95);
+    text-shadow: 0 2px 8px rgba(0,0,0,0.3);
+}}
+.key-letters {{
+    font-size: 11px;
+    color: rgba(255,255,255,0.6);
+    letter-spacing: 2px;
+    margin-top: 2px;
+}}
+.key-freq {{
+    font-size: 12px;
+    font-weight: 600;
+    color: rgba(255,255,255,0.9);
+    margin-top: 4px;
+}}
+.ranking {{
+    margin-bottom: 32px;
+}}
+.rank-item {{
+    display: flex;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+}}
+.rank-pos {{
+    width: 28px;
+    font-size: 14px;
+    font-weight: 700;
+    color: #667eea;
+    text-align: center;
+}}
+.rank-key {{
+    width: 36px;
+    font-size: 20px;
+    font-weight: 700;
+    text-align: center;
+}}
+.rank-letters {{
+    width: 50px;
+    font-size: 12px;
+    color: #888;
+}}
+.rank-bar-container {{
+    flex: 1;
+    height: 8px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 4px;
+    margin: 0 12px;
+    overflow: hidden;
+}}
+.rank-bar {{
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.3s;
+}}
+.rank-freq {{
+    width: 55px;
+    text-align: right;
+    font-size: 14px;
+    font-weight: 600;
+}}
+.compare {{
+    background: #1a1a2e;
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 32px;
+}}
+.compare-item {{
+    display: flex;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+}}
+.compare-item:last-child {{
+    border-bottom: none;
+}}
+.compare-rank {{
+    width: 28px;
+    font-size: 14px;
+    color: #667eea;
+    text-align: center;
+    font-weight: 700;
+}}
+.compare-obs, .compare-calc {{
+    flex: 1;
+    font-size: 14px;
+    text-align: center;
+}}
+.compare-icon {{
+    width: 30px;
+    text-align: center;
+    font-size: 16px;
+}}
+.match .compare-icon {{
+    color: #4caf50;
+}}
+.mismatch .compare-icon {{
+    color: #f44336;
+}}
+.legend {{
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+    font-size: 12px;
+    color: #888;
+    margin-bottom: 32px;
+}}
+.legend-item {{
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}}
+.legend-color {{
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+}}
+.footer {{
+    text-align: center;
+    font-size: 12px;
+    color: #555;
+    margin-top: 20px;
+}}
+.compare-header {{
+    display: flex;
+    padding: 0 0 10px 0;
+    margin-bottom: 5px;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+    font-size: 12px;
+    color: #888;
+    font-weight: 600;
+}}
+.compare-header span:first-child {{ width: 28px; text-align: center; }}
+.compare-header span:nth-child(2),
+.compare-header span:nth-child(4) {{ flex: 1; text-align: center; }}
+.compare-header span:nth-child(3) {{ width: 30px; text-align: center; }}
+</style>
+</head>
+<body>
+<div class="container">
+    <h1>9键输入法按键频率</h1>
+    <p class="subtitle">基于中文语料库统计 · 验证你的钢化膜磨损猜想</p>
+
+    <div class="section-title">键盘热力图</div>
+    <div class="keyboard">
+        {keyboard_html}
+    </div>
+
+    <div class="legend">
+        <div class="legend-item">
+            <div class="legend-color" style="background:rgb(20,30,80);"></div>
+            <span>低频</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background:rgb(80,150,180);"></div>
+            <span>中频</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background:rgb(255,50,20);"></div>
+            <span>高频</span>
+        </div>
+    </div>
+
+    <div class="section-title">按键使用频率排名</div>
+    <div class="ranking">
+        {ranking_html}
+    </div>
+
+    <div class="section-title">你的观察 vs 计算结果</div>
+    <div class="compare">
+        <div class="compare-header">
+            <span>#</span>
+            <span>钢化膜磨损</span>
+            <span></span>
+            <span>计算排名</span>
+        </div>
+        {compare_html}
+    </div>
+
+    <p class="footer">数据来源：Jun Da 现代汉语字频统计 · THUOCL 清华词库</p>
+</div>
+</body>
+</html>'''
+    return html

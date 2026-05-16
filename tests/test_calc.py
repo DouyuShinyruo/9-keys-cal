@@ -193,3 +193,31 @@ class TestMergeKeyFreqs:
         word = {'3': 200}
         merged = merge_key_freqs(char, word, 0.6, 0.4)
         assert abs(merged['3'] - (100 * 0.6 + 200 * 0.4)) < 0.01
+
+
+from calc import generate_html
+
+
+class TestGenerateHtml:
+    def test_generates_valid_html(self):
+        freq = {'2': 10, '3': 15, '4': 20, '5': 5,
+                '6': 18, '7': 3, '8': 12, '9': 17}
+        ranking = sorted(freq.items(), key=lambda x: x[1], reverse=True)
+        html = generate_html(freq, ranking)
+        assert '<!DOCTYPE html>' in html
+        assert '</html>' in html
+
+    def test_contains_all_keys(self):
+        freq = {'2': 10, '3': 15, '4': 20, '5': 5,
+                '6': 18, '7': 3, '8': 12, '9': 17}
+        ranking = sorted(freq.items(), key=lambda x: x[1], reverse=True)
+        html = generate_html(freq, ranking)
+        for key in [str(i) for i in range(2, 10)]:
+            assert f'">{key}</div>' in html
+
+    def test_contains_comparison(self):
+        freq = {'2': 10, '3': 15, '4': 20, '5': 5,
+                '6': 18, '7': 3, '8': 12, '9': 17}
+        ranking = sorted(freq.items(), key=lambda x: x[1], reverse=True)
+        html = generate_html(freq, ranking)
+        assert '钢化膜磨损' in html
