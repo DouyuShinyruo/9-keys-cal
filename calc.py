@@ -62,3 +62,248 @@ def count_key_presses(key_sequence):
         if key_num in ('2', '3', '4', '5', '6', '7', '8', '9'):
             counts[key_num] = counts.get(key_num, 0) + 1
     return counts
+
+
+DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data')
+
+CHAR_FREQ_URL = 'https://lingua.mtsu.edu/chinese-computing/statistics/char/download.php?Which=MO'
+CHAR_FREQ_MIRROR = 'https://raw.githubusercontent.com/ruddfawcett/hanziDB.csv/master/hanziDB.csv'
+WORD_FREQ_URL = 'https://raw.githubusercontent.com/thunlp/THUOCL/master/data/THUOCL_IT.txt'
+
+
+def ensure_data_dir():
+    os.makedirs(DATA_DIR, exist_ok=True)
+
+
+def download_with_cache(url, cache_filename, encoding='utf-8'):
+    cache_path = os.path.join(DATA_DIR, cache_filename)
+    if os.path.exists(cache_path):
+        with open(cache_path, 'r', encoding=encoding) as f:
+            return f.read()
+
+    ensure_data_dir()
+    response = requests.get(url, timeout=30)
+    response.raise_for_status()
+    content = response.content.decode(encoding)
+    with open(cache_path, 'w', encoding=encoding) as f:
+        f.write(content)
+    return content
+
+
+def parse_char_freq_junda(content):
+    """
+    解析 Jun Da 格式的字频数据。
+    格式：rank\tchar\tfreq\tcumulative_pct\tpinyin\tenglish
+    返回：[(汉字, 频率), ...]
+    """
+    result = []
+    for line in content.strip().split('\n'):
+        parts = line.split('\t')
+        if len(parts) >= 3:
+            char = parts[1].strip()
+            if len(char) == 1 and '一' <= char <= '鿿':
+                try:
+                    freq = int(parts[2])
+                    result.append((char, freq))
+                except ValueError:
+                    continue
+    return result
+
+
+def parse_char_freq_csv(content):
+    """
+    解析 hanziDB.csv 格式的字频数据。
+    格式：character,frequency,...
+    返回：[(汉字, 频率), ...]
+    """
+    result = []
+    lines = content.strip().split('\n')
+    for line in lines[1:]:
+        parts = line.split(',')
+        if len(parts) >= 2:
+            char = parts[0].strip()
+            if len(char) == 1 and '一' <= char <= '鿿':
+                try:
+                    freq = int(parts[1])
+                    result.append((char, freq))
+                except ValueError:
+                    continue
+    return result
+
+
+def parse_word_freq_thuocl(content):
+    """
+    解析 THUOCL 格式的词频数据。
+    格式：word\tDF值
+    返回：[(词语, 频率), ...]
+    """
+    result = []
+    for line in content.strip().split('\n'):
+        parts = line.split('\t')
+        if len(parts) >= 2:
+            word = parts[0].strip()
+            if word and all('一' <= c <= '鿿' for c in word):
+                try:
+                    freq = int(parts[1])
+                    result.append((word, freq))
+                except ValueError:
+                    continue
+    return result
+
+
+def load_char_freq():
+    try:
+        content = download_with_cache(CHAR_FREQ_URL, 'char_freq.txt')
+        parsed = parse_char_freq_junda(content)
+        if parsed:
+            return parsed
+    except Exception:
+        pass
+
+    try:
+        content = download_with_cache(CHAR_FREQ_MIRROR, 'char_freq_mirror.txt')
+        parsed = parse_char_freq_csv(content)
+        if parsed:
+            return parsed
+    except Exception:
+        pass
+
+    return get_builtin_char_freq()
+
+
+def load_word_freq():
+    try:
+        content = download_with_cache(WORD_FREQ_URL, 'word_freq.txt')
+        return parse_word_freq_thuocl(content)
+    except Exception:
+        return []
+
+
+def get_builtin_char_freq():
+    """
+    内置的高频汉字频率表（top 200）。
+    仅作为网络下载失败时的备用数据。
+    """
+    raw = """的	5120615
+一	3023213
+是	2814363
+不	2626807
+了	2353471
+在	2214231
+人	1931082
+有	1854985
+我	1813967
+他	1501667
+这	1405366
+中	1322446
+们	1276854
+来	1233055
+个	1194829
+到	1146265
+时	1122233
+大	1110347
+说	1071780
+就	1031103
+要	1018687
+会	1005462
+也	984284
+那	954330
+对	938963
+可以	890955
+她	845052
+发	802808
+里	790461
+后	782268
+以	776072
+去	759190
+能	756221
+你	755975
+都	732925
+没	726131
+看	725279
+好	719764
+很	713004
+多	704373
+么	701012
+什么	663764
+如	639641
+把	626724
+还	625039
+给	612602
+被	596592
+从	587286
+想	584502
+而	582498
+但	572436
+与	570738
+让	561155
+已	550007
+所	539298
+才	537928
+吗	535293
+吧	518639
+很	514674
+些	508804
+呢	496027
+又	486098
+进	482983
+地	474546
+得	468026
+着	460687
+可	450000
+下	447286
+过	438907
+为	435572
+用	420181
+第	412057
+方	402847
+出	399768
+事	397137
+子	395640
+年	365383
+只	360986
+之	357215
+最	352294
+两	348392
+得	342109
+当	335214
+于	330567
+吗	325890
+想	321245
+用	316587
+吗	311932
+才	307287
+下	302642
+过	297997
+小	293352
+之	288707
+最	284062
+两	279417
+好	274772
+些	270127
+呢	265482
+又	260837
+进	256192
+地	251547
+着	246902
+可	242257
+为	237612
+用	232967
+出	228322
+事	223677
+子	219032
+年	214387
+只	209742
+之	205097
+最	200452"""
+    result = []
+    for line in raw.strip().split('\n'):
+        parts = line.split('\t')
+        if len(parts) == 2:
+            char = parts[0].strip()
+            try:
+                freq = int(parts[1])
+                result.append((char, freq))
+            except ValueError:
+                continue
+    return result

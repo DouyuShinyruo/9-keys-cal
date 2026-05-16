@@ -72,3 +72,60 @@ class TestCountKeyPresses:
     def test_single_key(self):
         result = count_key_presses('96')
         assert result == {'9': 1, '6': 1}
+
+
+from calc import (
+    parse_char_freq_junda, parse_char_freq_csv,
+    parse_word_freq_thuocl, get_builtin_char_freq,
+)
+
+
+class TestParseCharFreqJunDa:
+    def test_basic_parsing(self):
+        content = "1\t的\t5120615\t4.01\tde5\t(possessive particle)/of"
+        result = parse_char_freq_junda(content)
+        assert result == [('的', 5120615)]
+
+    def test_skips_non_hanzi(self):
+        content = "1\t的\t5120615\t4.01\tde5\tof\n2\tA\t100\t0.1\ta\ta"
+        result = parse_char_freq_junda(content)
+        assert len(result) == 1
+        assert result[0] == ('的', 5120615)
+
+    def test_empty_content(self):
+        result = parse_char_freq_junda("")
+        assert result == []
+
+
+class TestParseCharFreqCSV:
+    def test_basic_parsing(self):
+        content = "character,frequency,usage\n的,5120615,4.01%"
+        result = parse_char_freq_csv(content)
+        assert result == [('的', 5120615)]
+
+    def test_skips_header(self):
+        content = "char,freq\n的,100"
+        result = parse_char_freq_csv(content)
+        assert result == [('的', 100)]
+
+
+class TestParseWordFreq:
+    def test_basic_parsing(self):
+        content = "字符串\t395499\n初始化\t372767"
+        result = parse_word_freq_thuocl(content)
+        assert result == [('字符串', 395499), ('初始化', 372767)]
+
+    def test_skips_non_chinese(self):
+        content = "字符串\t395499\nJava\t100"
+        result = parse_word_freq_thuocl(content)
+        assert len(result) == 1
+
+
+class TestBuiltinCharFreq:
+    def test_has_data(self):
+        data = get_builtin_char_freq()
+        assert len(data) > 100
+
+    def test_most_frequent_is_de(self):
+        data = get_builtin_char_freq()
+        assert data[0][0] == '的'
