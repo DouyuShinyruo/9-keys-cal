@@ -307,3 +307,105 @@ def get_builtin_char_freq():
             except ValueError:
                 continue
     return result
+
+
+def calculate_key_freq_from_chars(char_freq_list):
+    """
+    从字频数据计算各按键的加权使用次数。
+    对于多音字，取第一个（最常用）读音。
+    返回：{数字键: 加权次数}
+    """
+    key_counts = {str(i): 0 for i in range(2, 10)}
+
+    for char, freq in char_freq_list:
+        if len(char) != 1:
+            continue
+        sequences = char_to_key_presses(char)
+        if not sequences:
+            continue
+        primary_seq = sequences[0]
+        presses = count_key_presses(primary_seq)
+        for key_num, count in presses.items():
+            key_counts[key_num] = key_counts.get(key_num, 0) + count * freq
+
+    return key_counts
+
+
+def calculate_key_freq_from_words(word_freq_list):
+    """
+    从词频数据计算各按键的加权使用次数。
+    将词拆为单字，逐字映射。
+    返回：{数字键: 加权次数}
+    """
+    key_counts = {str(i): 0 for i in range(2, 10)}
+
+    for word, freq in word_freq_list:
+        for char in word:
+            sequences = char_to_key_presses(char)
+            if not sequences:
+                continue
+            primary_seq = sequences[0]
+            presses = count_key_presses(primary_seq)
+            for key_num, count in presses.items():
+                key_counts[key_num] = key_counts.get(key_num, 0) + count * freq
+
+    return key_counts
+
+
+def merge_key_freqs(char_freq, word_freq, char_weight=0.6, word_weight=0.4):
+    """
+    合并字频和词频的按键统计结果。
+    返回：{数字键: 加权次数}
+    """
+    merged = {str(i): 0 for i in range(2, 10)}
+    for key in merged:
+        merged[key] = (char_freq.get(key, 0) * char_weight +
+                       word_freq.get(key, 0) * word_weight)
+    return merged
+
+
+def normalize_key_freq(key_freq):
+    """
+    将按键频率归一化为百分比。
+    返回：{数字键: 百分比(float)}
+    """
+    total = sum(key_freq.values())
+    if total == 0:
+        return {k: 0.0 for k in key_freq}
+    return {k: v / total * 100 for k, v in key_freq.items()}
+
+
+def get_key_ranking(key_freq):
+    """
+    按频率从高到低排序。
+    返回：[(数字键, 频率/百分比)]
+    """
+    return sorted(key_freq.items(), key=lambda x: x[1], reverse=True)
+
+
+def run_analysis():
+    """
+    运行完整分析流程。
+    返回：(按键频率百分比dict, 排名list)
+    """
+    print("正在加载字频数据...")
+    char_data = load_char_freq()
+    print(f"  加载了 {len(char_data)} 个汉字")
+
+    print("正在加载词频数据...")
+    word_data = load_word_freq()
+    print(f"  加载了 {len(word_data)} 个词语")
+
+    print("正在计算字频按键统计...")
+    char_key_freq = calculate_key_freq_from_chars(char_data)
+
+    print("正在计算词频按键统计...")
+    word_key_freq = calculate_key_freq_from_words(word_data)
+
+    print("正在合并统计结果...")
+    merged = merge_key_freqs(char_key_freq, word_key_freq)
+
+    normalized = normalize_key_freq(merged)
+    ranking = get_key_ranking(normalized)
+
+    return normalized, ranking

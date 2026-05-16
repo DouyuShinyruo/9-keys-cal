@@ -129,3 +129,67 @@ class TestBuiltinCharFreq:
     def test_most_frequent_is_de(self):
         data = get_builtin_char_freq()
         assert data[0][0] == '的'
+
+
+from calc import (
+    calculate_key_freq_from_chars, calculate_key_freq_from_words,
+    merge_key_freqs, normalize_key_freq, get_key_ranking,
+)
+
+
+class TestCalculateKeyFreqFromChars:
+    def test_single_char(self):
+        """的(de) -> d=3, e=3, 频率100 -> key 3 出现 200 次"""
+        data = [('的', 100)]
+        result = calculate_key_freq_from_chars(data)
+        assert result['3'] == 200
+
+    def test_multiple_chars(self):
+        """的(de, key3*2, freq100) + 我(wo, key9+6, freq50)"""
+        data = [('的', 100), ('我', 50)]
+        result = calculate_key_freq_from_chars(data)
+        assert result['3'] == 200
+        assert result['9'] == 50
+        assert result['6'] == 50
+
+    def test_all_keys_initialized(self):
+        data = [('的', 100)]
+        result = calculate_key_freq_from_chars(data)
+        for key in [str(i) for i in range(2, 10)]:
+            assert key in result
+
+    def test_skips_multi_char_entries(self):
+        data = [('我们', 100)]
+        result = calculate_key_freq_from_chars(data)
+        assert all(v == 0 for v in result.values())
+
+
+class TestNormalizeKeyFreq:
+    def test_percentages_sum_to_100(self):
+        freq = {'2': 100, '3': 200, '4': 300, '5': 50,
+                '6': 150, '7': 80, '8': 70, '9': 50}
+        result = normalize_key_freq(freq)
+        assert abs(sum(result.values()) - 100) < 0.01
+
+    def test_zero_total(self):
+        freq = {'2': 0, '3': 0, '4': 0, '5': 0,
+                '6': 0, '7': 0, '8': 0, '9': 0}
+        result = normalize_key_freq(freq)
+        assert all(v == 0.0 for v in result.values())
+
+
+class TestGetKeyRanking:
+    def test_sorted_descending(self):
+        freq = {'2': 10, '3': 30, '4': 20}
+        ranking = get_key_ranking(freq)
+        assert ranking[0][0] == '3'
+        assert ranking[1][0] == '4'
+        assert ranking[2][0] == '2'
+
+
+class TestMergeKeyFreqs:
+    def test_weighted_merge(self):
+        char = {'3': 100}
+        word = {'3': 200}
+        merged = merge_key_freqs(char, word, 0.6, 0.4)
+        assert abs(merged['3'] - (100 * 0.6 + 200 * 0.4)) < 0.01
