@@ -768,3 +768,23 @@ h1 {{
 </body>
 </html>'''
     return html
+
+
+if __name__ == '__main__':
+    normalized, ranking = run_analysis()
+
+    print("\n=== 9键输入法按键频率排名 ===")
+    for i, (key, freq) in enumerate(ranking):
+        letters = KEY_TO_LETTERS.get(key, '')
+        bar = '█' * int(freq / 2)
+        print(f"  {i + 1}. 键{key} ({letters})  {freq:.1f}%  {bar}")
+
+    print(f"\n你的观察：4 > 6 > 3 > 2 > 9 > 8 (5和7磨损少)")
+    print(f"计算结果：{' > '.join([k for k, _ in ranking])}")
+
+    html = generate_html(normalized, ranking)
+    output_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'result.html')
+    with open(output_path, 'w', encoding='utf-8') as f:
+        f.write(html)
+    print(f"\n可视化页面已生成：{output_path}")
+    print("用浏览器打开即可查看精美热力图！")
